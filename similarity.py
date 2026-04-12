@@ -22,7 +22,7 @@ index = pc.Index("cveindex")
 # MongoDB setup
 client = MongoClient(MONGODB_URI)
 db = client["nlp"]
-collection = db["cve"]  # ✅ Correct collection
+collection = db["cve_collection"]  # ✅ FIXED: Matches your database name
 
 class SimilaritySearch:
     def __init__(self):
@@ -33,7 +33,6 @@ class SimilaritySearch:
 
     def search(self, query, top_k=5):
         """Search for similar CVEs based on query."""
-        # Encode query
         inputs = self.tokenizer(query, return_tensors="pt", truncation=True, padding=True)
         with torch.no_grad():
             model_output = self.model(**inputs)
@@ -53,19 +52,21 @@ class SimilaritySearch:
 
         results = []
         for res in response["matches"]:
-            result = collection.find_one({"id": res["id"]})  # ✅ correct lookup
+            # Correct lookup using the actual collection
+            result = collection.find_one({"id": res["id"]}) 
+            
+            # Using description_text from our NVD 2.0 preprocessing
             description = result.get("description_text", "Not Available") if result else "Not Available"
 
             results.append({
                 "cve_id": res["id"],
                 "description": description,
-                "similarity_score": round(res["score"]*2 , 4)
+                "similarity_score": round(res["score"] * 100, 2) # Shows as a percentage (e.g. 85.5)
             })
 
         return results
 
-
-# Initialize once
+# Initialize once (Singleton pattern)
 search_engine = None
 
 def get_search_engine():

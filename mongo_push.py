@@ -1,5 +1,9 @@
+import os 
 import json
 from pymongo import MongoClient
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Your MongoDB URI
 MONGODB_URI = os.getenv("MONGODB_URI")

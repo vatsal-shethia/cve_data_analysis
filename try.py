@@ -32,15 +32,15 @@ else:
 collections = db.list_collection_names()
 print("Collections in 'nlp' database:", collections)
 
-# Check if 'cve' collection is in the list
-if 'cve' in collections:
-    print("'cve' collection found.")
-    collection = db['cve']  # Define the collection
+# Check if 'cve_collection' collection is in the list
+if 'cve_collection' in collections:
+    print("'cve_collection' collection found.")
+    collection = db['cve_collection']  # Define the collection
 else:
-    print("Error: 'cve' collection not found.")
+    print("Error: 'cve_collection' collection not found.")
     exit()
 
-# Attempt to retrieve and print the first 2 documents from 'cve' collection
+# Attempt to retrieve and print the first 2 documents from 'cve_collection'
 try:
     data = list(collection.find().limit(2))
     if data:
@@ -48,6 +48,6 @@ try:
         for i, doc in enumerate(data, start=1):
             print(f"Document {i}: {doc}")
     else:
-        print("No documents found in the 'cve' collection.")
+        print("No documents found in the 'cve_collection' collection.")
 except Exception as e:
     print("An error occurred while retrieving documents:", e)
