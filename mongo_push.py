@@ -2,7 +2,7 @@ import json
 from pymongo import MongoClient
 
 # Your MongoDB URI
-MONGODB_URI = "mongodb+srv://parthdedhia04:parthdedhia04@cvedata.mca72ww.mongodb.net/?retryWrites=true&w=majority&appName=cvedata"
+MONGODB_URI = os.getenv("MONGODB_URI")
 DB_NAME = "nlp"
 COLLECTION_NAME = "cve_collection"
 
