@@ -93,28 +93,50 @@ def cve():
     return render_template('cve.html')
 
 # Function to calculate and cache KPIs
+# def calculate_kpis():
+#     data = list(collection.find())
+#     df = pd.DataFrame(data)
+
+#     # Ensure necessary fields are in the correct format
+#     df['baseScore'] = pd.to_numeric(df['baseScore'], errors='coerce')
+#     df['publishedDate'] = pd.to_datetime(df['publishedDate'], errors='coerce')
+#     df = df.dropna(subset=['baseScore', 'publishedDate'])
+
+#     # Calculate KPIs
+#     kpis = {
+#         'average_cvss': df['baseScore'].mean(),
+#         'total_cves': len(df),
+#         'most_common_confidentiality_impact': df['confidentialityImpact'].mode()[0] if not df['confidentialityImpact'].mode().empty else None,
+#         'cves_last_year': len(df[df['publishedDate'].dt.year == pd.Timestamp.now().year - 1]),
+#         'last_calculated': datetime.now()  # Timestamp for reference
+#     }
+
+#     # Store KPIs in the MongoDB collection
+#     kpi_collection.update_one({}, {"$set": kpis}, upsert=True)
+#     return kpis
+
 def calculate_kpis():
-    data = list(collection.find())
+    # Fetch all records from MongoDB
+    data = list(collection.find({}, {"_id": 0}))
     df = pd.DataFrame(data)
 
-    # Ensure necessary fields are in the correct format
+    # 1. Check if the column even exists to avoid the crash
+    if 'baseScore' not in df.columns:
+        # Create an empty column of NaNs if it's missing
+        df['baseScore'] = pd.NA 
+
+    # 2. Convert to numeric safely
     df['baseScore'] = pd.to_numeric(df['baseScore'], errors='coerce')
-    df['publishedDate'] = pd.to_datetime(df['publishedDate'], errors='coerce')
-    df = df.dropna(subset=['baseScore', 'publishedDate'])
-
-    # Calculate KPIs
-    kpis = {
-        'average_cvss': df['baseScore'].mean(),
-        'total_cves': len(df),
-        'most_common_confidentiality_impact': df['confidentialityImpact'].mode()[0] if not df['confidentialityImpact'].mode().empty else None,
-        'cves_last_year': len(df[df['publishedDate'].dt.year == pd.Timestamp.now().year - 1]),
-        'last_calculated': datetime.now()  # Timestamp for reference
+    
+    # 3. Handle the calculations
+    total_cves = len(df)
+    avg_score = df['baseScore'].mean() if not df['baseScore'].dropna().empty else 0
+    
+    return {
+        "total_cves": total_cves,
+        "avg_score": round(avg_score, 2),
+        "critical_count": len(df[df['baseScore'] >= 9.0])
     }
-
-    # Store KPIs in the MongoDB collection
-    kpi_collection.update_one({}, {"$set": kpis}, upsert=True)
-    return kpis
-
 # Function to load KPIs from MongoDB or calculate if not available
 def load_kpis():
     kpi_data = kpi_collection.find_one()
