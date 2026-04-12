@@ -54,7 +54,7 @@ class SimilaritySearch:
         results = []
         for res in response["matches"]:
             result = collection.find_one({"id": res["id"]})  # ✅ correct lookup
-            description = result.get("description", "Not Available") if result else "Not Available"
+            description = result.get("description_text", "Not Available") if result else "Not Available"
 
             results.append({
                 "cve_id": res["id"],
