@@ -26,8 +26,8 @@ GROQ_API_KEY= os.getenv('GROQ_API_KEY')
 # MongoDB client and collections
 client = MongoClient(MONGODB_URI)
 db = client['nlp']
-collection = db['cve']
-cve_collection=db['cve']
+collection = db['cve_collection']
+cve_collection=db['cve_collection']
 kpi_collection = db['kpi_cache']
 
 # Defining LLM
@@ -51,14 +51,26 @@ def summarize_cve_id(cve_id):
         }
         print(f"Processed Data: {processed_data}")
 
-        refs = processed_data['references']
-        corrected_refs = []
-        for ref in refs:
-            url_pattern = r'([a-zA-Z]+://)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[^\s\'"]*)?'
-            url_match = re.search(url_pattern, ref)
+        # refs = processed_data['references']
+        # corrected_refs = []
+        # for ref in refs:
+        #     url_pattern = r'([a-zA-Z]+://)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[^\s\'"]*)?'
+        #     url_match = re.search(url_pattern, ref)
             
-            if url_match:
-                corrected_refs.append(url_match.group(0))
+        #     if url_match:
+        #         corrected_refs.append(url_match.group(0))
+        # processed_data['references'] = corrected_refs
+
+        refs = processed_data.get('references', [])
+        corrected_refs = []
+
+        for ref in refs:
+            # Handle dict format safely
+            if isinstance(ref, dict) and 'url' in ref:
+                corrected_refs.append(ref['url'])
+            elif isinstance(ref, str):
+                corrected_refs.append(ref)
+
         processed_data['references'] = corrected_refs
         
         prompt = str(processed_data)
@@ -121,22 +133,35 @@ def calculate_kpis():
     df = pd.DataFrame(data)
 
     # 1. Check if the column even exists to avoid the crash
-    if 'baseScore' not in df.columns:
+    if 'cvssScore' not in df.columns:
         # Create an empty column of NaNs if it's missing
-        df['baseScore'] = pd.NA 
+        df['cvssScore'] = pd.NA 
 
     # 2. Convert to numeric safely
-    df['baseScore'] = pd.to_numeric(df['baseScore'], errors='coerce')
+    df['cvssScore'] = pd.to_numeric(df['cvssScore'], errors='coerce')
     
     # 3. Handle the calculations
     total_cves = len(df)
-    avg_score = df['baseScore'].mean() if not df['baseScore'].dropna().empty else 0
+    avg_score = df['cvssScore'].mean() if not df['cvssScore'].dropna().empty else 0
+
+    most_common_conf = (
+        df['confidentialityImpact'].mode()[0]
+        if 'confidentialityImpact' in df.columns and not df['confidentialityImpact'].mode().empty
+        else "N/A"
+    )
+
+    cves_last_year = (
+        len(df[pd.to_datetime(df['publishedDate'], errors='coerce').dt.year == pd.Timestamp.now().year - 1])
+        if 'publishedDate' in df.columns else 0
+    )
     
     return {
+        "average_cvss": avg_score,
         "total_cves": total_cves,
         "avg_score": round(avg_score, 2),
-        "critical_count": len(df[df['baseScore'] >= 9.0])
+        "critical_count": len(df[df['cvssScore'] >= 9.0])
     }
+
 # Function to load KPIs from MongoDB or calculate if not available
 def load_kpis():
     kpi_data = kpi_collection.find_one()
@@ -220,4 +245,4 @@ def internal_server_error(error):
 
 # Development server configuration
 if __name__ == '__main__':
-    app.run(debug=False, host='0.0.0.0', port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5000)
